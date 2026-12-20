@@ -1,27 +1,45 @@
-from core.dataset import DatasetLoader
+import argparse
+from pathlib import Path
+
 from core.model import SimpleModel
-from pipeline.trainer import Trainer
-from app.clinical_predictor import ClinicalPredictor
+from core.logistic_model import LogisticModel
+from pipeline.builder import ClinicalPipelineBuilder
 
-# 1. Chargement des données (depuis data/patient_data.csv)
-loader = DatasetLoader("data/patient_data.csv")
-X, y = loader.load_data()
 
-print(f"Données chargées : {len(X)} patients.")
+def main():
+    parser = argparse.ArgumentParser(
+        description="VirusDiag : exercice pédagogique Builder et Strategy."
+    )
+    parser.add_argument(
+        "--model", choices=["simple", "logistic"], default="simple"
+    )
+    parser.add_argument(
+        "--data",
+        type=Path,
+        default=Path(__file__).resolve().parent / "data" / "patient_data.csv",
+        help="Chemin du CSV d'entraînement (4 colonnes)."
+    )
+    args = parser.parse_args()
 
-# 2. Initialisation et Entraînement
-modele_ia = SimpleModel()
-trainer = Trainer(modele_ia)
-modele_ia_entraine = trainer.train(X, y)
+    strategies = {
+        "simple": SimpleModel,
+        "logistic": LogisticModel,
+    }
+    pipeline = (
+        ClinicalPipelineBuilder()
+        .with_dataset(args.data)
+        .with_model(strategies[args.model]())
+        .build()
+    )
+    print(f"Données chargées : {pipeline.train()} patients.")
 
-# 3. Prédiction avec la classe ClinicalPredictor
-predictor = ClinicalPredictor(modele_ia_entraine)
+    nouveau_patient = [[38.5, 90, 1]]
+    diagnostic = pipeline.diagnosis(nouveau_patient)
+    print("--- DIAGNOSTIC (SIMULATION) ---")
+    print(f"Stratégie : {args.model}")
+    print(f"Données patient : {nouveau_patient}")
+    print(f"Résultat : {diagnostic}")
 
-# Test avec un patient simulé (ex: 38.5°C, 90 bpm, Toux=1)
-# On s'attend à ce qu'il soit "Infecté" car forte fièvre et toux
-nouveau_patient = [[38.5, 90, 1]] 
-diagnostic = predictor.diagnosis(nouveau_patient)
 
-print(f"--- DIAGNOSTIC ---")
-print(f"Données patient : {nouveau_patient}")
-print(f"Résultat : {diagnostic}")
+if __name__ == "__main__":
+    main()
